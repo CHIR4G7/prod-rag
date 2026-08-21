@@ -231,3 +231,5 @@ class SecurityPipeline:
     def check_output(self,text:str)->tuple[str,list[str]]:
         return self.output_validator.validate(text)
 
+
+security_pipeline = SecurityPipeline()

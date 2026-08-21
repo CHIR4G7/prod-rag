@@ -113,6 +113,7 @@ def chat(request: ChatRequest):
         "context": None,
         "sources": None,
         "documents": request.documents,
+        "security_notes": None,
     }
 
     start = time.perf_counter()
