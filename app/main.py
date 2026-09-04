@@ -3,10 +3,11 @@ import time
 from uuid import uuid4
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from app.agent import graph
+from app.naive_rag_agent import graph as naive_rag_graph
+from app.corrective_rag_agent import graph as corrective_rag_graph
 from app.config import AppEnv, get_settings
 from app.ingestion import ingest_s3_object
-from app.models import ChatRequest, ChatResponse, ErrorResponse, HealthResponse, IngestRequest, IngestResponse, UploadResponse
+from app.models import ChatRequest, ChatResponse, EvidenceChunk, ErrorResponse, HealthResponse, IngestRequest, IngestResponse, UploadResponse
 from app.logging_config import setup_logging
 from app.storage import upload_to_s3
 
@@ -104,7 +105,7 @@ def ingest_document(request: IngestRequest):
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
-    initial_state = {
+    initial_state_for_naive_rag = {
         "messages": [],
         "error": None,
         "retry_count": 0,
@@ -116,9 +117,24 @@ def chat(request: ChatRequest):
         "security_notes": None,
     }
 
+    initial_state_for_corrective_rag = {
+        "messages": [],
+        "error": None,
+        "retry_count": 0,
+        "model_used": "",
+        "query": request.message,
+        "context": None,
+        "sources": None,
+        "documents": request.documents,
+        "security_notes": None,
+        "evidences":None,
+        "retrieved_docs":None,
+        "needs_rewrite":None
+    }
+
     start = time.perf_counter()
     try:
-        final_state = graph.invoke(initial_state)
+        final_state = corrective_rag_graph.invoke(initial_state_for_corrective_rag)
     except Exception as e:
         logger.exception("Agent graph failed for thread %s", request.thread_id)
         raise HTTPException(
@@ -134,4 +150,5 @@ def chat(request: ChatRequest):
         ollama_used=settings.use_ollama and settings.app_env == AppEnv.dev,
         cached=False,
         processing_time_ms=elapsed_ms
+        ,evidences=[EvidenceChunk(**chunk) for chunk in (final_state.get("evidences") or [])]
     )

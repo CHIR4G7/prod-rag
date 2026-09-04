@@ -1,5 +1,6 @@
+from datetime import datetime, timezone
+
 from pydantic import BaseModel, Field
-from datetime import datetime
 
 class ChatRequest(BaseModel):
     message:str = Field(
@@ -17,6 +18,12 @@ class ChatRequest(BaseModel):
     )
 
 
+class EvidenceChunk(BaseModel):
+    source: str
+    content: str
+    metadata: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
+
+
 class ChatResponse(BaseModel):
     response:str
     thread_id:str
@@ -24,8 +31,9 @@ class ChatResponse(BaseModel):
     ollama_used:bool
     cached:bool = False
     processing_time_ms: float
-    timestamp:str = Field(
-        default_factory=lambda:datetime.now()
+    evidences: list[EvidenceChunk] = Field(default_factory=list)
+    timestamp: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
     )
 
 class HealthResponse(BaseModel):
@@ -69,3 +77,19 @@ class IngestResponse(BaseModel):
     chunks_created:int
     status:str = "completed"
     processing_time_ms:float
+
+class GradeDocument(BaseModel):
+    is_relevant:bool = Field(
+        description="Is the Chunk Relevant for the query or not."
+    )
+    reason:str = Field(
+        description="State the reason why you feel that the chunk document is relevent for the query answer."
+    )
+
+class RewrittenQuery(BaseModel):
+    query:str = Field(
+        description="The rewritten query or the new query which you have produced."
+    )
+    enhancements:list[str] = Field(
+        description="This is a list of all the enhancements you have made in the query their descriptions, all of them a list of steps and updations."
+    )
